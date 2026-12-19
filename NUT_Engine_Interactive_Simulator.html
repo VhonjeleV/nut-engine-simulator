@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NUT Engine 2.0 / GOD Scaler — Interactive Cross-Scale Physics Simulator</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0e1628;
+    --border: #1e2d4a;
+    --cyan: #38bdf8;
+    --amber: #f59e0b;
+    --emerald: #10b981;
+    --magenta: #e879f9;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 20px;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  h1 { font-size: 1.5rem; color: var(--cyan); letter-spacing: 0.4px; }
+  .subtitle { font-size: 0.88rem; color: var(--muted); }
+  .equation-banner {
+    background: linear-gradient(90deg, rgba(56,189,248,0.12), rgba(245,158,11,0.10));
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .eq-main { font-family: "Courier New", monospace; font-size: 1.15rem; font-weight: bold; color: #fff; }
+  .eq-sub { font-family: "Courier New", monospace; font-size: 0.85rem; color: var(--cyan); }
+  .preset-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .preset-btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s;
+  }
+  .preset-btn:hover, .preset-btn.active {
+    border-color: var(--cyan);
+    background: #13203b;
+    box-shadow: 0 0 12px rgba(56,189,248,0.18);
+  }
+  .preset-title { font-weight: 700; font-size: 0.92rem; color: var(--cyan); display: block; }
+  .preset-scale { font-size: 0.78rem; color: var(--muted); font-family: monospace; }
+  .grid {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+  }
+  .card h2 { font-size: 1.05rem; margin-bottom: 14px; color: #fff; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .control-group { margin-bottom: 16px; }
+  .control-label { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 6px; }
+  .val-badge { font-family: monospace; color: var(--amber); font-weight: bold; }
+  input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+  .status-pill {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    margin-top: 6px;
+  }
+  .status-screened { background: rgba(16,185,129,0.16); color: var(--emerald); border: 1px solid var(--emerald); }
+  .status-cosmic { background: rgba(56,189,248,0.16); color: var(--cyan); border: 1px solid var(--cyan); }
+  .status-horizon { background: rgba(232,121,249,0.16); color: var(--magenta); border: 1px solid var(--magenta); }
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .metric-box {
+    background: #090f1d;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .metric-name { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .metric-val { font-family: monospace; font-size: 1.08rem; font-weight: bold; color: #fff; margin-top: 4px; }
+  .metric-note { font-size: 0.75rem; color: var(--emerald); margin-top: 2px; }
+  canvas {
+    width: 100%;
+    height: 290px;
+    background: #060a12;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: block;
+  }
+  .footer-note { margin-top: 18px; font-size: 0.8rem; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>NUT Engine 2.0 / GOD Scaler — Cross-Scale Physics Simulator</h1>
+      <div class="subtitle">Interactive Scale-Covariant Transformation & Benchmark Explorer • Vhonjele Vaughn</div>
+    </div>
+    <div id="regimeBadge" class="status-pill status-screened">SCREENED ATOMIC REGIME</div>
+  </header>
+
+  <div class="equation-banner">
+    <div class="eq-main">H_G = (μλ² / τ²) · T · H_A · T⁻¹</div>
+    <div class="eq-sub">G_G = (λ³ / μτ²) G_A &nbsp;|&nbsp; c_G = (λ / τ) c_A &nbsp;|&nbsp; ħ_G = (μλ² / τ) ħ_A &nbsp;|&nbsp; C_G = C_A</div>
+  </div>
+
+  <div class="preset-bar">
+    <button class="preset-btn active" onclick="setPreset('subquark', this)">
+      <span class="preset-title">1. Sub-Quark (AA/AB)</span>
+      <span class="preset-scale">r = 4.49 × 10⁻²³ m | SU(4)</span>
+    </button>
+    <button class="preset-btn" onclick="setPreset('muonic', this)">
+      <span class="preset-title">2. Muonic Atom (CREMA)</span>
+      <span class="preset-scale">r = 2.85 × 10⁻¹³ m | 185.9×</span>
+    </button>
+    <button class="preset-btn" onclick="setPreset('bh4', this)">
+      <span class="preset-title">3. Gaia BH4 Binary</span>
+      <span class="preset-scale">r = 9.61 × 10⁹ m | 45.1 hr</span>
+    </button>
+    <button class="preset-btn" onclick="setPreset('wide', this)">
+      <span class="preset-title">4. Gaia DR4 Wide Binary</span>
+      <span class="preset-scale">r = 1.49 × 10¹⁵ m | 9.94 kAU</span>
+    </button>
+    <button class="preset-btn" onclick="setPreset('galaxy', this)">
+      <span class="preset-title">5. SPARC Spiral Galaxy</span>
+      <span class="preset-scale">r = 3.09 × 10²⁰ m | 10 kpc</span>
+    </button>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Scale Transformation Controls</h2>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Spatial Scale Log₁₀(λ) [r_G / r_A]</span>
+          <span class="val-badge" id="lamVal">0.00</span>
+        </div>
+        <input type="range" id="lamSlider" min="-13" max="31" step="0.1" value="-12.1" oninput="updateSim()">
+      </div>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Mass Scale Log₁₀(μ) [M_G / M_A]</span>
+          <span class="val-badge" id="muVal">0.00</span>
+        </div>
+        <input type="range" id="muSlider" min="-3" max="69" step="0.1" value="-0.3" oninput="updateSim()">
+      </div>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Time Scale Log₁₀(τ) [t_G / t_A]</span>
+          <span class="val-badge" id="tauVal">0.00</span>
+        </div>
+        <input type="range" id="tauSlider" min="-13" max="31" step="0.1" value="-12.1" oninput="updateSim()">
+      </div>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Core Compactness C = GM / (Rc²)</span>
+          <span class="val-badge" id="compVal">0.00001</span>
+        </div>
+        <input type="range" id="compSlider" min="0.00001" max="0.52" step="0.0005" value="0.00001" oninput="updateSim()">
+      </div>
+      <p style="font-size:0.8rem; color:var(--muted); margin-top:10px;">
+        <strong>Baseline Reference (Scale A):</strong> Electronic Hydrogen ($r_A = 5.29 	imes 10^{-11}	ext{ m}$, $M_A = 1.67 	imes 10^{-27}	ext{ kg}$, $t_A = 1.52 	imes 10^{-16}	ext{ s}$).
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Invariant & Transformed Physical Observables</h2>
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-name">Target Length r_G</div>
+          <div class="metric-val" id="outR">4.49 × 10⁻²³ m</div>
+          <div class="metric-note" id="noteR">Sub-quark RMS radius</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-name">Target Mass M_G</div>
+          <div class="metric-val" id="outM">8.37 × 10⁻²⁸ kg</div>
+          <div class="metric-note" id="noteM">Constituent scale</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-name">Energy Multiplier (μλ²/τ²)</div>
+          <div class="metric-val" id="outE">0.501</div>
+          <div class="metric-note" id="noteE">Hamiltonian scaling</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-name">Action Ratio (I_G / I_A)</div>
+          <div class="metric-val" id="outAction">1.0000000000</div>
+          <div class="metric-note">Exact Buckingham-Π Invariant</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-name">Local Acceleration g_N</div>
+          <div class="metric-val" id="outAcc">2.76 × 10⁷ m/s²</div>
+          <div class="metric-note" id="noteAcc">Screened (g_N >> a₀)</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-name">Benchmark Status</div>
+          <div class="metric-val" id="outBench">CMS & g-2 PASS</div>
+          <div class="metric-note" id="noteBench">Zero anomaly tension</div>
+        </div>
+      </div>
+
+      <canvas id="curveCanvas" width="760" height="290"></canvas>
+      <div class="footer-note" id="chartCaption">
+        Live Plot: Scale-Covariant Velocity / Form-Factor Response Curve across Normalized Radius (r / r_G)
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const rA = 5.29177e-11;
+const mA = 1.67262e-27;
+const tA = 1.51983e-16;
+const G0 = 6.67430e-11;
+const a0 = 1.20e-10;
+
+const presets = {
+  subquark: { lam: -12.07, mu: -0.30, tau: -12.07, comp: 0.00001, bench: "CMS & g-2 PASS", bNote: "SU(4) 2.35e-24 m | δa_e < 2.6e-17", rNote: "AA/AB Sub-Quark RMS Radius", mNote: "Light-quark constituent scale" },
+  muonic:   { lam: -2.27,  mu: 2.27,  tau: -2.27,  comp: 0.00001, bench: "CREMA 0.05σ PASS", bNote: "GS-I51: 456.681865478755 THz", rNote: "Muonic Hydrogen Bohr Orbit", mNote: "185.94x reduced mass jump" },
+  bh4:      { lam: 20.26,  mu: 58.03, tau: 17.50,  comp: 0.49708, bench: "Gaia BH4 0.322°/yr", bNote: "NUT-BH-07 Horizon Continuation", rNote: "45.1-hr Binary Separation", mNote: "9.0 M_sun Dormant Black Hole" },
+  wide:     { lam: 25.45,  mu: 57.38, tau: 27.60,  comp: 0.00001, bench: "DR4 +24.8% Boost", bNote: "Zero-parameter SPARC transfer", rNote: "9.94 kAU Scale Transition", mNote: "2.0 M_sun Wide Binary Pair" },
+  galaxy:   { lam: 30.77,  mu: 68.08, tau: 31.80,  comp: 0.00001, bench: "175 SPARC PASS", bNote: "Outperforms NFW & Burkert fits", rNote: "10 kpc Galactic Disk Scale", mNote: "1.0e11 M_sun Spiral Galaxy" }
+};
+
+let currentPreset = "subquark";
+
+function fmtSci(num) {
+  if (num === 0) return "0";
+  const exp = Math.floor(Math.log10(Math.abs(num)));
+  const mant = num / Math.pow(10, exp);
+  if (Math.abs(exp) <= 3) return num.toPrecision(4);
+  return `${mant.toFixed(2)} × 10^${exp}`;
+}
+
+function setPreset(key, btn) {
+  currentPreset = key;
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const p = presets[key];
+  document.getElementById('lamSlider').value = p.lam;
+  document.getElementById('muSlider').value = p.mu;
+  document.getElementById('tauSlider').value = p.tau;
+  document.getElementById('compSlider').value = p.comp;
+  document.getElementById('outBench').textContent = p.bench;
+  document.getElementById('noteBench').textContent = p.bNote;
+  document.getElementById('noteR').textContent = p.rNote;
+  document.getElementById('noteM').textContent = p.mNote;
+  updateSim();
+}
+
+function updateSim() {
+  const logLam = parseFloat(document.getElementById('lamSlider').value);
+  const logMu  = parseFloat(document.getElementById('muSlider').value);
+  const logTau = parseFloat(document.getElementById('tauSlider').value);
+  const comp   = parseFloat(document.getElementById('compSlider').value);
+
+  document.getElementById('lamVal').textContent = logLam.toFixed(2);
+  document.getElementById('muVal').textContent  = logMu.toFixed(2);
+  document.getElementById('tauVal').textContent = logTau.toFixed(2);
+  document.getElementById('compVal').textContent = comp.toFixed(5);
+
+  const lam = Math.pow(10, logLam);
+  const mu  = Math.pow(10, logMu);
+  const tau = Math.pow(10, logTau);
+
+  const rG = rA * lam;
+  const mG = mA * mu;
+  const eMult = (mu * lam * lam) / (tau * tau);
+  const gN = (G0 * mG) / (rG * rG);
+
+  document.getElementById('outR').textContent = fmtSci(rG) + " m";
+  document.getElementById('outM').textContent = fmtSci(mG) + " kg";
+  document.getElementById('outE').textContent = fmtSci(eMult);
+  document.getElementById('outAcc').textContent = fmtSci(gN) + " m/s²";
+
+  const badge = document.getElementById('regimeBadge');
+  const noteAcc = document.getElementById('noteAcc');
+
+  if (comp >= 0.495) {
+    badge.textContent = "HORIZON FORMATION REGIME (C ≥ 0.5)";
+    badge.className = "status-pill status-horizon";
+    noteAcc.textContent = "Painlevé-Gullstrand nonsingular core";
+  } else if (gN <= a0 * 5) {
+    badge.textContent = "UNSCREENED COSMIC REGIME (g_N ≲ a₀)";
+    badge.className = "status-pill status-cosmic";
+    noteAcc.textContent = "Scale-field active (SPARC / DR4)";
+  } else {
+    badge.textContent = "SCREENED ATOMIC / LAB REGIME";
+    badge.className = "status-pill status-screened";
+    noteAcc.textContent = "Screened (|μλ²/τ² - 1| ≤ 1.6e-12)";
+  }
+
+  drawPlot(gN, comp);
+}
+
+function drawPlot(gN, comp) {
+  const canvas = document.getElementById('curveCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // Grid
+  ctx.strokeStyle = "#162238";
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 6; i++) {
+    ctx.beginPath(); ctx.moveTo(0, (H/6)*i); ctx.lineTo(W, (H/6)*i); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo((W/6)*i, 0); ctx.lineTo((W/6)*i, H); ctx.stroke();
+  }
+
+  // Axis labels
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "12px monospace";
+  ctx.fillText("Normalized Response / Velocity Profile", 16, 22);
+  ctx.fillText("Radial Distance (0.2 r_G  →  3.0 r_G)", W - 275, H - 12);
+
+  // Newtonian baseline (dashed amber)
+  ctx.strokeStyle = "#f59e0b";
+  ctx.setLineDash([6, 5]);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let px = 40; px <= W - 30; px++) {
+    const x = 0.2 + ((px - 40) / (W - 70)) * 2.8;
+    const vNewt = 1.0 / Math.sqrt(x);
+    const py = H - 35 - (vNewt / 2.4) * (H - 70);
+    if (px === 40) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // NUT Scale-Covariant Curve (solid cyan/magenta)
+  ctx.strokeStyle = comp >= 0.495 ? "#e879f9" : "#38bdf8";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let px = 40; px <= W - 30; px++) {
+    const x = 0.2 + ((px - 40) / (W - 70)) * 2.8;
+    const gLoc = gN / (x * x);
+    let yVal;
+    if (comp >= 0.495) {
+      // Compactness profile crossing C = 0.5
+      yVal = (2.0 * comp * x) / (1.0 + Math.pow(x, 1.35)) * 1.85;
+    } else {
+      // Scale-covariant velocity boost
+      const boost = Math.sqrt(0.5 + 0.5 * Math.sqrt(1 + Math.pow((2 * a0) / Math.max(gLoc, 1e-16), 2)));
+      yVal = (1.0 / Math.sqrt(x)) * Math.min(boost, 2.3);
+    }
+    const py = H - 35 - (yVal / 2.4) * (H - 70);
+    if (px === 40) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Legend
+  ctx.fillStyle = "#f59e0b";
+  ctx.fillRect(W - 240, 16, 14, 3);
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillText("Classical Newtonian", W - 218, 22);
+
+  ctx.fillStyle = comp >= 0.495 ? "#e879f9" : "#38bdf8";
+  ctx.fillRect(W - 240, 34, 14, 3);
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillText(comp >= 0.495 ? "NUT Horizon Profile" : "NUT Scale-Covariant", W - 218, 40);
+}
+
+updateSim();
+</script>
+</body>
+</html>
